@@ -1,0 +1,520 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,sans-serif;background:#0F172A;color:#F8FAFC;min-height:100vh;display:flex;flex-direction:column}
+#header{background:#0F172A;padding:12px 16px;border-bottom:1px solid #1E293B;position:sticky;top:0;z-index:10}
+#title{font-size:10px;letter-spacing:1.5px;color:#475569;text-transform:uppercase;font-weight:700;margin-bottom:10px}
+#tabs{display:flex;gap:5px;flex-wrap:wrap}
+.tab{padding:4px 11px;border-radius:20px;border:none;cursor:pointer;font-size:11px;font-weight:600;transition:all 0.2s;background:#1E293B;color:#94A3B8}
+.tab.active{color:white}
+#progress-bar{height:3px;background:#1E293B}
+#progress-fill{height:100%;width:0%;transition:width 0.4s ease}
+#main{flex:1;display:flex;flex-direction:column;align-items:center;padding:14px 16px 22px;max-width:680px;margin:0 auto;width:100%}
+#meta{display:flex;gap:10px;align-items:center;margin-bottom:11px;flex-wrap:wrap;justify-content:center}
+#section-badge{font-size:11px;color:#64748B;background:#1E293B;padding:3px 11px;border-radius:12px}
+#counter{font-size:13px;color:#475569;font-weight:600}
+#known-count{font-size:12px;color:#22C55E;font-weight:600}
+#card-scene{perspective:1200px;width:100%;margin-bottom:14px;cursor:pointer}
+#card-inner{position:relative;width:100%;height:255px;transform-style:preserve-3d;transition:transform 0.55s cubic-bezier(0.4,0,0.2,1)}
+#card-inner.flipped{transform:rotateY(180deg)}
+.card-face{position:absolute;top:0;left:0;right:0;bottom:0;border-radius:18px;backface-visibility:hidden;-webkit-backface-visibility:hidden;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:24px}
+#card-front{background:#fff;box-shadow:0 2px 30px rgba(0,0,0,0.4);border-top:5px solid #3B82F6}
+#card-back{transform:rotateY(180deg);box-shadow:0 4px 30px rgba(0,0,0,0.5)}
+#face-label{font-size:10px;letter-spacing:2px;text-transform:uppercase;margin-bottom:12px;font-weight:700}
+#question{font-weight:700;color:#1E293B;text-align:center;line-height:1.5;white-space:pre-line;max-width:560px}
+#answer{font-weight:700;color:white;text-align:center;line-height:1.6;white-space:pre-line;max-width:560px}
+#flip-hint{margin-top:16px;font-size:11px;color:#CBD5E1}
+#nav{display:flex;gap:9px;justify-content:center;margin-bottom:11px;flex-wrap:wrap}
+.nav-btn{padding:9px 17px;border-radius:12px;border:none;cursor:pointer;font-weight:600;font-size:14px;transition:all 0.2s}
+#btn-prev,#btn-next{background:#1E293B;color:#94A3B8}
+#btn-prev:hover:not(:disabled),#btn-next:hover:not(:disabled){background:#334155;color:#F1F5F9}
+#btn-prev:disabled,#btn-next:disabled{opacity:0.3;cursor:not-allowed}
+#btn-know{background:#22C55E;color:white;box-shadow:0 4px 14px rgba(34,197,94,0.35);display:none}
+#btn-know.visible{display:block}
+#btn-show{background:#1E293B;color:#64748B}
+#tools{display:flex;gap:7px;flex-wrap:wrap;justify-content:center;margin-bottom:10px}
+.tool-btn{padding:6px 13px;border-radius:10px;border:1px solid #1E293B;cursor:pointer;background:#1E293B;color:#64748B;font-size:12px;font-weight:500;transition:all 0.2s}
+.tool-btn:hover{background:#334155;color:#CBD5E1}
+.tool-btn.on{background:#FEF3C7;color:#92400E;border-color:#F59E0B}
+#kb-hint{font-size:11px;color:#334155;text-align:center}
+</style>
+</head>
+<body>
+<div id="header">
+  <div id="title">🎓 Défi 100 Formules B — Terminale Spé Maths · 290 CARTES</div>
+  <div id="tabs"></div>
+</div>
+<div id="progress-bar"><div id="progress-fill"></div></div>
+<div id="main">
+  <div id="meta">
+    <span id="section-badge">—</span>
+    <span id="counter">—</span>
+    <span id="known-count">0 ✓</span>
+  </div>
+  <div id="card-scene" onclick="toggleFlip()">
+    <div id="card-inner">
+      <div class="card-face" id="card-front">
+        <div id="face-label" style="color:#CBD5E1">QUESTION</div>
+        <div id="question"></div>
+        <div id="flip-hint">cliquer pour retourner ↩</div>
+      </div>
+      <div class="card-face" id="card-back">
+        <div id="face-label" style="color:rgba(255,255,255,0.6)">RÉPONSE</div>
+        <div id="answer"></div>
+      </div>
+    </div>
+  </div>
+  <div id="nav">
+    <button class="nav-btn" id="btn-prev" onclick="go(-1)">← Préc.</button>
+    <button class="nav-btn" id="btn-show" onclick="toggleFlip()">Voir réponse</button>
+    <button class="nav-btn" id="btn-know" onclick="markKnown()">✓ Je sais !</button>
+    <button class="nav-btn" id="btn-next" onclick="go(1)">Suiv. →</button>
+  </div>
+  <div id="tools">
+    <button class="tool-btn" id="btn-shuffle" onclick="shuffle()">🔀 Mélanger</button>
+    <button class="tool-btn" id="btn-filter" onclick="toggleFilter()">🎯 Non sues seulement</button>
+    <button class="tool-btn" id="btn-reset" onclick="resetAll()">↺ Réinitialiser</button>
+  </div>
+  <div id="kb-hint">← → navigation &nbsp;·&nbsp; espace : retourner</div>
+</div>
+<script>
+const CH={
+  "Calc. Algébrique":"#2563EB",
+  "Analyse":"#7C3AED",
+  "Dénombrement":"#059669",
+  "Probabilités":"#D97706",
+  "Géo. Plane":"#DC2626",
+  "Espace":"#0891B2"
+};
+const ALL=[
+// ─── 1.1 FRACTIONS ───
+{id:1,ch:"Calc. Algébrique",sec:"1.1 Fractions",q:"a/b + c/b = ?",a:"(a+c) / b"},
+{id:2,ch:"Calc. Algébrique",sec:"1.1 Fractions",q:"(a/b) × (c/d) = ?",a:"ac / (bd)"},
+{id:3,ch:"Calc. Algébrique",sec:"1.1 Fractions",q:"(a/b)ⁿ = ?",a:"aⁿ / bⁿ"},
+{id:4,ch:"Calc. Algébrique",sec:"1.1 Fractions",q:"(a/b) ÷ (c/d) = ?",a:"ad / (bc)"},
+{id:5,ch:"Calc. Algébrique",sec:"1.1 Fractions",q:"(a/b) / c = ?",a:"a / (bc)"},
+{id:6,ch:"Calc. Algébrique",sec:"1.1 Fractions",q:"a / (b/c) = ?",a:"ac / b"},
+{id:7,ch:"Calc. Algébrique",sec:"1.1 Fractions",q:"1 / (1/a) = ?",a:"a"},
+// ─── 1.2 RADICAUX ───
+{id:8,ch:"Calc. Algébrique",sec:"1.2 Radicaux",q:"√a × √b = ?",a:"√(ab)"},
+{id:9,ch:"Calc. Algébrique",sec:"1.2 Radicaux",q:"√a / √b = ?",a:"√(a/b)"},
+{id:10,ch:"Calc. Algébrique",sec:"1.2 Radicaux",q:"1/√b = ?",a:"√b / b"},
+{id:11,ch:"Calc. Algébrique",sec:"1.2 Radicaux",q:"(√a)² = ?",a:"a"},
+{id:12,ch:"Calc. Algébrique",sec:"1.2 Radicaux",q:"√(a²) = ?  (si a ≥ 0)",a:"a"},
+{id:13,ch:"Calc. Algébrique",sec:"1.2 Radicaux",q:"√(a²) = ?  (si a < 0)",a:"−a"},
+// ─── 1.3 PUISSANCES ───
+{id:14,ch:"Calc. Algébrique",sec:"1.3 Puissances",q:"a⁰ = ?",a:"1"},
+{id:15,ch:"Calc. Algébrique",sec:"1.3 Puissances",q:"a¹ = ?",a:"a"},
+{id:16,ch:"Calc. Algébrique",sec:"1.3 Puissances",q:"aᵐ × aⁿ = ?",a:"aᵐ⁺ⁿ"},
+{id:17,ch:"Calc. Algébrique",sec:"1.3 Puissances",q:"(aᵐ)ⁿ = ?",a:"aᵐˣⁿ"},
+{id:18,ch:"Calc. Algébrique",sec:"1.3 Puissances",q:"a⁻ⁿ = ?",a:"1 / aⁿ"},
+{id:19,ch:"Calc. Algébrique",sec:"1.3 Puissances",q:"aᵐ / aⁿ = ?",a:"aᵐ⁻ⁿ"},
+{id:20,ch:"Calc. Algébrique",sec:"1.3 Puissances",q:"aⁿ × bⁿ = ?",a:"(a×b)ⁿ"},
+{id:21,ch:"Calc. Algébrique",sec:"1.3 Puissances",q:"aⁿ / bⁿ = ?",a:"(a/b)ⁿ"},
+// ─── 1.4 IDENTITÉS ───
+{id:22,ch:"Calc. Algébrique",sec:"1.4 Identités Remarquables",q:"(a+b)² = ?",a:"a² + 2ab + b²"},
+{id:23,ch:"Calc. Algébrique",sec:"1.4 Identités Remarquables",q:"(a−b)² = ?",a:"a² − 2ab + b²"},
+{id:24,ch:"Calc. Algébrique",sec:"1.4 Identités Remarquables",q:"(a−b)(a+b) = ?",a:"a² − b²"},
+{id:25,ch:"Calc. Algébrique",sec:"1.4 Identités Remarquables",q:"(a+b)³ = ?",a:"a³ + 3a²b + 3ab² + b³"},
+{id:26,ch:"Calc. Algébrique",sec:"1.4 Identités Remarquables",q:"(a−b)³ = ?",a:"a³ − 3a²b + 3ab² − b³"},
+{id:27,ch:"Calc. Algébrique",sec:"1.4 Identités Remarquables",q:"Factorise : a³ − b³",a:"(a−b)(a² + ab + b²)"},
+// ─── 2.1 FONCTIONS AFFINES ───
+{id:28,ch:"Analyse",sec:"2.1 Fonctions Affines",q:"f(x)=ax+b, si a>0 → f est ?",a:"Croissante"},
+{id:29,ch:"Analyse",sec:"2.1 Fonctions Affines",q:"f(x)=ax+b, si a<0 → f est ?",a:"Décroissante"},
+{id:30,ch:"Analyse",sec:"2.1 Fonctions Affines",q:"Signe de f(x)=ax+b à droite de son zéro ?",a:"Du signe de a"},
+// ─── 2.2 POLYNÔME 2ND DEGRÉ ───
+{id:31,ch:"Analyse",sec:"2.2 Polynôme 2nd Degré",q:"Définition du discriminant Δ ?",a:"Δ = b² − 4ac"},
+{id:32,ch:"Analyse",sec:"2.2 Polynôme 2nd Degré",q:"Si Δ < 0 → ?",a:"Aucune racine réelle"},
+{id:33,ch:"Analyse",sec:"2.2 Polynôme 2nd Degré",q:"Si Δ = 0 → racine unique ?",a:"x₀ = −b/(2a)"},
+{id:34,ch:"Analyse",sec:"2.2 Polynôme 2nd Degré",q:"Si Δ = 0 → factorisation ?",a:"f(x) = a(x−x₀)²"},
+{id:35,ch:"Analyse",sec:"2.2 Polynôme 2nd Degré",q:"Si Δ > 0 → formules des 2 racines ?",a:"x₁=(−b−√Δ)/(2a)\nx₂=(−b+√Δ)/(2a)"},
+{id:36,ch:"Analyse",sec:"2.2 Polynôme 2nd Degré",q:"Si Δ > 0 → factorisation ?",a:"f(x) = a(x−x₁)(x−x₂)"},
+{id:37,ch:"Analyse",sec:"2.2 Polynôme 2nd Degré",q:"Signe de ax²+bx+c à l'EXTÉRIEUR des racines ?",a:"Du signe de a"},
+{id:278,ch:"Analyse",sec:"2.2 Polynôme 2nd Degré",q:"Signe de ax²+bx+c ENTRE les racines (Δ>0) ?",a:"Du signe opposé à a"},
+{id:279,ch:"Analyse",sec:"2.2 Polynôme 2nd Degré",q:"Relations de Vieta :\nSomme des racines x₁+x₂ = ?",a:"−b/a"},
+{id:280,ch:"Analyse",sec:"2.2 Polynôme 2nd Degré",q:"Relations de Vieta :\nProduit des racines x₁×x₂ = ?",a:"c/a"},
+// ─── 2.3 TABLEAU ───
+{id:38,ch:"Analyse",sec:"2.3 Trigo – Tableau",q:"cos(0) = ?",a:"1"},
+{id:39,ch:"Analyse",sec:"2.3 Trigo – Tableau",q:"sin(0) = ?",a:"0"},
+{id:40,ch:"Analyse",sec:"2.3 Trigo – Tableau",q:"tan(0) = ?",a:"0"},
+{id:41,ch:"Analyse",sec:"2.3 Trigo – Tableau",q:"cos(π/6) = ?",a:"√3/2"},
+{id:42,ch:"Analyse",sec:"2.3 Trigo – Tableau",q:"sin(π/6) = ?",a:"1/2"},
+{id:43,ch:"Analyse",sec:"2.3 Trigo – Tableau",q:"tan(π/6) = ?",a:"√3/3"},
+{id:44,ch:"Analyse",sec:"2.3 Trigo – Tableau",q:"cos(π/4) = ?",a:"√2/2"},
+{id:45,ch:"Analyse",sec:"2.3 Trigo – Tableau",q:"sin(π/4) = ?",a:"√2/2"},
+{id:46,ch:"Analyse",sec:"2.3 Trigo – Tableau",q:"tan(π/4) = ?",a:"1"},
+{id:47,ch:"Analyse",sec:"2.3 Trigo – Tableau",q:"cos(π/3) = ?",a:"1/2"},
+{id:48,ch:"Analyse",sec:"2.3 Trigo – Tableau",q:"sin(π/3) = ?",a:"√3/2"},
+{id:49,ch:"Analyse",sec:"2.3 Trigo – Tableau",q:"tan(π/3) = ?",a:"√3"},
+{id:50,ch:"Analyse",sec:"2.3 Trigo – Tableau",q:"cos(π/2) = ?",a:"0"},
+{id:51,ch:"Analyse",sec:"2.3 Trigo – Tableau",q:"sin(π/2) = ?",a:"1"},
+{id:52,ch:"Analyse",sec:"2.3 Trigo – Tableau",q:"tan(π/2) = ?",a:"Non définie (×)"},
+// ─── 2.3 SYMÉTRIE ───
+{id:53,ch:"Analyse",sec:"2.3 Trigo – Symétrie",q:"cos²(x)+sin²(x) = ?",a:"1"},
+{id:54,ch:"Analyse",sec:"2.3 Trigo – Symétrie",q:"cos(x+2π) = ?",a:"cos(x)"},
+{id:55,ch:"Analyse",sec:"2.3 Trigo – Symétrie",q:"sin(x+2π) = ?",a:"sin(x)"},
+{id:56,ch:"Analyse",sec:"2.3 Trigo – Symétrie",q:"tan(x+2π) = ?",a:"tan(x)"},
+{id:57,ch:"Analyse",sec:"2.3 Trigo – Symétrie",q:"cos(x+π) = ?",a:"−cos(x)"},
+{id:58,ch:"Analyse",sec:"2.3 Trigo – Symétrie",q:"sin(x+π) = ?",a:"−sin(x)"},
+{id:59,ch:"Analyse",sec:"2.3 Trigo – Symétrie",q:"tan(x+π) = ?",a:"tan(x)"},
+{id:60,ch:"Analyse",sec:"2.3 Trigo – Symétrie",q:"cos(−x) = ?",a:"cos(x)  [paire]"},
+{id:61,ch:"Analyse",sec:"2.3 Trigo – Symétrie",q:"sin(−x) = ?",a:"−sin(x)  [impaire]"},
+{id:62,ch:"Analyse",sec:"2.3 Trigo – Symétrie",q:"tan(−x) = ?",a:"−tan(x)  [impaire]"},
+{id:63,ch:"Analyse",sec:"2.3 Trigo – Symétrie",q:"cos(π−x) = ?",a:"−cos(x)"},
+{id:64,ch:"Analyse",sec:"2.3 Trigo – Symétrie",q:"sin(π−x) = ?",a:"sin(x)"},
+{id:65,ch:"Analyse",sec:"2.3 Trigo – Symétrie",q:"tan(π−x) = ?",a:"−tan(x)"},
+{id:66,ch:"Analyse",sec:"2.3 Trigo – Symétrie",q:"cos(x+π/2) = ?",a:"−sin(x)"},
+{id:67,ch:"Analyse",sec:"2.3 Trigo – Symétrie",q:"sin(x+π/2) = ?",a:"cos(x)"},
+{id:68,ch:"Analyse",sec:"2.3 Trigo – Symétrie",q:"tan(x+π/2) = ?",a:"−1/tan(x)"},
+{id:69,ch:"Analyse",sec:"2.3 Trigo – Symétrie",q:"cos(π/2−x) = ?",a:"sin(x)"},
+{id:70,ch:"Analyse",sec:"2.3 Trigo – Symétrie",q:"sin(π/2−x) = ?",a:"cos(x)"},
+{id:71,ch:"Analyse",sec:"2.3 Trigo – Symétrie",q:"tan(π/2−x) = ?",a:"1/tan(x)"},
+// ─── 2.3 DUPLICATION ───
+{id:72,ch:"Analyse",sec:"2.3 Trigo – Duplication",q:"cos(a+b) = ?",a:"cos(a)cos(b) − sin(a)sin(b)"},
+{id:73,ch:"Analyse",sec:"2.3 Trigo – Duplication",q:"cos(a−b) = ?",a:"cos(a)cos(b) + sin(a)sin(b)"},
+{id:74,ch:"Analyse",sec:"2.3 Trigo – Duplication",q:"sin(a+b) = ?",a:"sin(a)cos(b) + cos(a)sin(b)"},
+{id:75,ch:"Analyse",sec:"2.3 Trigo – Duplication",q:"sin(a−b) = ?",a:"sin(a)cos(b) − cos(a)sin(b)"},
+{id:76,ch:"Analyse",sec:"2.3 Trigo – Duplication",q:"cos(2a) = ?  [cos et sin]",a:"cos²(a) − sin²(a)"},
+{id:77,ch:"Analyse",sec:"2.3 Trigo – Duplication",q:"cos(2a) = ?  [cos seulement]",a:"2cos²(a) − 1"},
+{id:78,ch:"Analyse",sec:"2.3 Trigo – Duplication",q:"cos(2a) = ?  [sin seulement]",a:"1 − 2sin²(a)"},
+{id:79,ch:"Analyse",sec:"2.3 Trigo – Duplication",q:"sin(2a) = ?",a:"2sin(a)cos(a)"},
+{id:80,ch:"Analyse",sec:"2.3 Trigo – Duplication",q:"tan(a+b) = ?",a:"[tan(a)+tan(b)] / [1−tan(a)tan(b)]"},
+{id:81,ch:"Analyse",sec:"2.3 Trigo – Duplication",q:"tan(a−b) = ?",a:"[tan(a)−tan(b)] / [1+tan(a)tan(b)]"},
+{id:82,ch:"Analyse",sec:"2.3 Trigo – Duplication",q:"tan(2a) = ?",a:"2tan(a) / [1−tan²(a)]"},
+// ─── 2.4 LIMITES USUELLES ───
+{id:83,ch:"Analyse",sec:"2.4 Limites – Usuelles",q:"lim(x→−∞) x = ?",a:"−∞"},
+{id:84,ch:"Analyse",sec:"2.4 Limites – Usuelles",q:"lim(x→+∞) x = ?",a:"+∞"},
+{id:85,ch:"Analyse",sec:"2.4 Limites – Usuelles",q:"lim(x→−∞) x² = ?",a:"+∞"},
+{id:86,ch:"Analyse",sec:"2.4 Limites – Usuelles",q:"lim(x→+∞) x² = ?",a:"+∞"},
+{id:87,ch:"Analyse",sec:"2.4 Limites – Usuelles",q:"lim(x→+∞) xⁿ = ?  (n∈ℕ*)",a:"+∞"},
+{id:88,ch:"Analyse",sec:"2.4 Limites – Usuelles",q:"lim(x→−∞) xᵖ = ?  (p pair)",a:"+∞"},
+{id:89,ch:"Analyse",sec:"2.4 Limites – Usuelles",q:"lim(x→−∞) xⁱ = ?  (i impair)",a:"−∞"},
+{id:90,ch:"Analyse",sec:"2.4 Limites – Usuelles",q:"lim(x→−∞) 1/x = ?",a:"0⁻"},
+{id:91,ch:"Analyse",sec:"2.4 Limites – Usuelles",q:"lim(x→0⁻) 1/x = ?",a:"−∞"},
+{id:92,ch:"Analyse",sec:"2.4 Limites – Usuelles",q:"lim(x→0⁺) 1/x = ?",a:"+∞"},
+{id:93,ch:"Analyse",sec:"2.4 Limites – Usuelles",q:"lim(x→+∞) 1/x = ?",a:"0⁺"},
+{id:94,ch:"Analyse",sec:"2.4 Limites – Usuelles",q:"lim(x→+∞) √x = ?",a:"+∞"},
+{id:95,ch:"Analyse",sec:"2.4 Limites – Usuelles",q:"lim(x→−∞) eˣ = ?",a:"0⁺"},
+{id:96,ch:"Analyse",sec:"2.4 Limites – Usuelles",q:"lim(x→+∞) eˣ = ?",a:"+∞"},
+// ─── 2.4 CROISSANCES COMPARÉES ───
+{id:97,ch:"Analyse",sec:"2.4 Croissances Comparées",q:"lim(x→+∞) √x/x = ?",a:"0⁺"},
+{id:98,ch:"Analyse",sec:"2.4 Croissances Comparées",q:"lim(x→−∞) xⁿeˣ = ?",a:"0"},
+{id:99,ch:"Analyse",sec:"2.4 Croissances Comparées",q:"lim(x→+∞) eˣ/xⁿ = ?",a:"+∞"},
+// ─── 2.4 TAUX D'ACCROISSEMENT ───
+{id:100,ch:"Analyse",sec:"2.4 Limites – Taux",q:"lim(x→0) sin(x)/x = ?",a:"1"},
+{id:101,ch:"Analyse",sec:"2.4 Limites – Taux",q:"lim(x→0) [cos(x)−1]/x = ?",a:"0"},
+{id:102,ch:"Analyse",sec:"2.4 Limites – Taux",q:"lim(x→0) [eˣ−1]/x = ?",a:"1"},
+{id:103,ch:"Analyse",sec:"2.4 Limites – Taux",q:"lim(n→+∞) (1+x/n)ⁿ = ?",a:"eˣ"},
+// ─── 2.4 FORMES INDÉTERMINÉES ───
+{id:104,ch:"Analyse",sec:"2.4 Formes Indéterminées",q:"Forme indéterminée ①",a:"∞ − ∞"},
+{id:105,ch:"Analyse",sec:"2.4 Formes Indéterminées",q:"Forme indéterminée ②",a:"0 × ∞"},
+{id:106,ch:"Analyse",sec:"2.4 Formes Indéterminées",q:"Forme indéterminée ③",a:"0⁰"},
+{id:107,ch:"Analyse",sec:"2.4 Formes Indéterminées",q:"Forme indéterminée ④",a:"∞ / ∞"},
+// ─── 2.4 PHRASES & ASYMPTOTES ───
+{id:108,ch:"Analyse",sec:"2.4 Limites – Phrases",q:"Comportement d'un polynôme en ±∞ ?",a:"Se comporte comme son monôme\nde plus haut degré"},
+{id:109,ch:"Analyse",sec:"2.4 Limites – Phrases",q:"Comportement d'une fraction rationnelle en ±∞ ?",a:"Se comporte comme le quotient de ses\nmonômes de plus haut degré"},
+{id:110,ch:"Analyse",sec:"2.4 Asymptotes",q:"Asymptote horizontale — condition ?",a:"Limite finie en l'infini"},
+{id:111,ch:"Analyse",sec:"2.4 Asymptotes",q:"Asymptote verticale — condition ?",a:"Limite infinie en un réel fini"},
+// ─── 2.5 CONTINUITÉ ───
+{id:112,ch:"Analyse",sec:"2.5 Continuité",q:"Définition : f continue en a ?",a:"lim(x→a) f(x) = f(a)"},
+{id:113,ch:"Analyse",sec:"2.5 Continuité",q:"CTVI — 3 conditions d'application ?",a:"① f continue\n② f strictement monotone\n③ valeur cible ∈ intervalle image"},
+// ─── 2.6 DÉRIVÉES DÉFINITION ───
+{id:114,ch:"Analyse",sec:"2.6 Dérivées – Définition",q:"f'(a) = ?  [forme en h]",a:"lim(h→0) [f(a+h)−f(a)] / h"},
+{id:115,ch:"Analyse",sec:"2.6 Dérivées – Définition",q:"f'(a) = ?  [forme en x]",a:"lim(x→a) [f(x)−f(a)] / (x−a)"},
+// ─── 2.6 DÉRIVÉES USUELLES ───
+{id:116,ch:"Analyse",sec:"2.6 Dérivées – Usuelles",q:"(k)' = ?  (k cste)",a:"0"},
+{id:117,ch:"Analyse",sec:"2.6 Dérivées – Usuelles",q:"(x)' = ?",a:"1"},
+{id:118,ch:"Analyse",sec:"2.6 Dérivées – Usuelles",q:"(xⁿ)' = ?",a:"nxⁿ⁻¹"},
+{id:119,ch:"Analyse",sec:"2.6 Dérivées – Usuelles",q:"(1/x)' = ?",a:"−1/x²"},
+{id:120,ch:"Analyse",sec:"2.6 Dérivées – Usuelles",q:"(1/xⁿ)' = ?",a:"−n/xⁿ⁺¹"},
+{id:121,ch:"Analyse",sec:"2.6 Dérivées – Usuelles",q:"(√x)' = ?",a:"1/(2√x)"},
+{id:122,ch:"Analyse",sec:"2.6 Dérivées – Usuelles",q:"(cos x)' = ?",a:"−sin(x)"},
+{id:123,ch:"Analyse",sec:"2.6 Dérivées – Usuelles",q:"(sin x)' = ?",a:"cos(x)"},
+{id:124,ch:"Analyse",sec:"2.6 Dérivées – Usuelles",q:"(eˣ)' = ?",a:"eˣ"},
+{id:125,ch:"Analyse",sec:"2.6 Dérivées – Usuelles",q:"(tan x)' = ?",a:"1+tan²(x) = 1/cos²(x)"},
+// ─── 2.6 OPÉRATIONS ───
+{id:126,ch:"Analyse",sec:"2.6 Dérivées – Opérations",q:"(ku)' = ?",a:"ku'"},
+{id:127,ch:"Analyse",sec:"2.6 Dérivées – Opérations",q:"(u+v)' = ?",a:"u' + v'"},
+{id:128,ch:"Analyse",sec:"2.6 Dérivées – Opérations",q:"(uv)' = ?",a:"u'v + uv'"},
+{id:129,ch:"Analyse",sec:"2.6 Dérivées – Opérations",q:"(f∘u)' = ?",a:"u' × (f'∘u)"},
+{id:130,ch:"Analyse",sec:"2.6 Dérivées – Opérations",q:"(uⁿ)' = ?",a:"nu'uⁿ⁻¹"},
+{id:131,ch:"Analyse",sec:"2.6 Dérivées – Opérations",q:"(1/v)' = ?",a:"−v'/v²"},
+{id:132,ch:"Analyse",sec:"2.6 Dérivées – Opérations",q:"(u/v)' = ?",a:"(u'v − uv') / v²"},
+{id:133,ch:"Analyse",sec:"2.6 Dérivées – Opérations",q:"(1/vⁿ)' = ?",a:"−nv' / vⁿ⁺¹"},
+{id:134,ch:"Analyse",sec:"2.6 Dérivées – Opérations",q:"(√u)' = ?  (u>0)",a:"u' / (2√u)"},
+{id:135,ch:"Analyse",sec:"2.6 Dérivées – Opérations",q:"(cos u)' = ?",a:"−u'sin(u)"},
+{id:136,ch:"Analyse",sec:"2.6 Dérivées – Opérations",q:"(sin u)' = ?",a:"u'cos(u)"},
+{id:137,ch:"Analyse",sec:"2.6 Dérivées – Opérations",q:"(tan u)' = ?",a:"u'/cos²(u)"},
+{id:138,ch:"Analyse",sec:"2.6 Dérivées – Opérations",q:"(eᵘ)' = ?",a:"u'eᵘ"},
+{id:139,ch:"Analyse",sec:"2.6 Dérivées – Tangente",q:"Équation de la tangente en x=a ?",a:"y = f'(a)(x−a) + f(a)"},
+{id:140,ch:"Analyse",sec:"2.6 Dérivées – Tangente",q:"Approximation affine (f dériv. en x₀) ?",a:"f(x₀+h) ≈ f(x₀) + h·f'(x₀)"},
+{id:281,ch:"Analyse",sec:"2.6 Dérivées – Variations",q:"f' > 0 sur I → f est ?",a:"Strictement croissante sur I"},
+{id:282,ch:"Analyse",sec:"2.6 Dérivées – Variations",q:"f' < 0 sur I → f est ?",a:"Strictement décroissante sur I"},
+{id:283,ch:"Analyse",sec:"2.6 Dérivées – Variations",q:"f'(x₀)=0 et f' change de signe en x₀ → ?",a:"f admet un extremum local en x₀"},
+// ─── 2.7 CONVEXITÉ ───
+{id:141,ch:"Analyse",sec:"2.7 Convexité",q:"Convexe — critère 1 (cordes) ?",a:"Cf est en dessous de ses cordes"},
+{id:142,ch:"Analyse",sec:"2.7 Convexité",q:"Convexe — critère 2 (tangentes) ?",a:"Cf est au-dessus de ses tangentes"},
+{id:143,ch:"Analyse",sec:"2.7 Convexité",q:"Convexe — critère 3 (f') ?",a:"f' est croissante"},
+{id:144,ch:"Analyse",sec:"2.7 Convexité",q:"Convexe — critère 4 (f'') ?",a:"f'' ≥ 0"},
+{id:145,ch:"Analyse",sec:"2.7 Convexité",q:"Concave — critère 1 (cordes) ?",a:"Cf est au-dessus de ses cordes"},
+{id:146,ch:"Analyse",sec:"2.7 Convexité",q:"Concave — critère 2 (tangentes) ?",a:"Cf est en dessous de ses tangentes"},
+{id:147,ch:"Analyse",sec:"2.7 Convexité",q:"Concave — critère 3 (f') ?",a:"f' est décroissante"},
+{id:148,ch:"Analyse",sec:"2.7 Convexité",q:"Concave — critère 4 (f'') ?",a:"f'' ≤ 0"},
+{id:149,ch:"Analyse",sec:"2.7 Convexité",q:"Définition d'un point d'inflexion ?",a:"f'' s'annule ET change de signe en x₀"},
+// ─── 2.8 SUITES ARITHMÉTIQUES ───
+{id:150,ch:"Analyse",sec:"2.8 Suites – Arithmétique",q:"Suite arithm. — récurrence ?",a:"uₙ₊₁ = uₙ + r"},
+{id:151,ch:"Analyse",sec:"2.8 Suites – Arithmétique",q:"Suite arithm. — terme général (depuis u₀) ?",a:"uₙ = u₀ + nr"},
+{id:152,ch:"Analyse",sec:"2.8 Suites – Arithmétique",q:"Suite arithm. — terme général (depuis uₚ) ?",a:"uₙ = uₚ + (n−p)r"},
+{id:153,ch:"Analyse",sec:"2.8 Suites – Arithmétique",q:"∑k de k=0 à n = ?",a:"n(n+1)/2"},
+{id:154,ch:"Analyse",sec:"2.8 Suites – Arithmétique",q:"Somme de termes consécutifs (arith.) ?",a:"(nb termes) × (moyenne des extrêmes)"},
+// ─── 2.8 SUITES GÉOMÉTRIQUES ───
+{id:155,ch:"Analyse",sec:"2.8 Suites – Géométrique",q:"Suite géom. — récurrence ?",a:"uₙ₊₁ = q × uₙ"},
+{id:156,ch:"Analyse",sec:"2.8 Suites – Géométrique",q:"Suite géom. — terme général (depuis u₀) ?",a:"uₙ = u₀ × qⁿ"},
+{id:157,ch:"Analyse",sec:"2.8 Suites – Géométrique",q:"Suite géom. — terme général (depuis uₚ) ?",a:"uₙ = uₚ × q^(n−p)  [q≠0]"},
+{id:158,ch:"Analyse",sec:"2.8 Suites – Géométrique",q:"∑qᵏ de k=0 à n = ?  [q≠1]",a:"(1−qⁿ⁺¹) / (1−q)"},
+{id:159,ch:"Analyse",sec:"2.8 Suites – Géométrique",q:"Si |q|<1 :  lim(n→+∞) qⁿ = ?",a:"0"},
+{id:160,ch:"Analyse",sec:"2.8 Suites – Géométrique",q:"Si q>1 :  lim(n→+∞) qⁿ = ?",a:"+∞"},
+{id:161,ch:"Analyse",sec:"2.8 Suites – Géométrique",q:"Somme de termes consécutifs (géom.) ?",a:"(1er terme) × (1−q^nb termes) / (1−q)"},
+// ─── 2.8 CONVERGENCE ───
+{id:162,ch:"Analyse",sec:"2.8 Convergence Monotone",q:"Théorème de convergence monotone ①",a:"Suite croissante et majorée par M\n→ converge vers l ≤ M"},
+{id:163,ch:"Analyse",sec:"2.8 Convergence Monotone",q:"Théorème de convergence monotone ②",a:"Suite décroissante et minorée par m\n→ converge vers l ≥ m"},
+// ─── 2.9 EXPONENTIELLE ───
+{id:164,ch:"Analyse",sec:"2.9 Exponentielle",q:"e⁰ = ?",a:"1"},
+{id:165,ch:"Analyse",sec:"2.9 Exponentielle",q:"eᵃ × eᵇ = ?",a:"e^(a+b)"},
+{id:166,ch:"Analyse",sec:"2.9 Exponentielle",q:"(eᵃ)ⁿ = ?",a:"e^(na)"},
+{id:167,ch:"Analyse",sec:"2.9 Exponentielle",q:"e^(−a) = ?",a:"1/eᵃ"},
+{id:168,ch:"Analyse",sec:"2.9 Exponentielle",q:"eᵃ/eᵇ = ?",a:"e^(a−b)"},
+{id:169,ch:"Analyse",sec:"2.9 Exponentielle",q:"√(eᵃ) = ?",a:"e^(a/2)"},
+// ─── 2.10 PARITÉ ───
+{id:170,ch:"Analyse",sec:"2.10 Parité / Périodicité",q:"f paire ⟺ ?",a:"f(−x) = f(x)  [symétrie (Oy)]"},
+{id:171,ch:"Analyse",sec:"2.10 Parité / Périodicité",q:"f impaire ⟺ ?",a:"f(−x) = −f(x)  [symétrie O]"},
+{id:172,ch:"Analyse",sec:"2.10 Parité / Périodicité",q:"f T-périodique ⟺ ?",a:"f(x+T) = f(x)"},
+// ─── 3.1 DÉNOMBREMENT ───
+{id:173,ch:"Dénombrement",sec:"3.1 Dénombrements Particuliers",q:"Card(A×B) = ?",a:"Card(A) × Card(B)"},
+{id:174,ch:"Dénombrement",sec:"3.1 Dénombrements Particuliers",q:"Card(Eᵖ) = ?",a:"[Card(E)]^p"},
+{id:175,ch:"Dénombrement",sec:"3.1 Dénombrements Particuliers",q:"Nb de p-listes d'un ensemble à n éléments ?",a:"nᵖ"},
+{id:176,ch:"Dénombrement",sec:"3.1 Dénombrements Particuliers",q:"Nb de parties de E  (Card(E)=n) ?",a:"2ⁿ"},
+{id:177,ch:"Dénombrement",sec:"3.1 Dénombrements Particuliers",q:"Définition de n! ?",a:"1×2×⋯×n,  0!=1,  (n+1)!=(n+1)×n!"},
+{id:178,ch:"Dénombrement",sec:"3.1 Dénombrements Particuliers",q:"Nb d'arrangements de p éléments parmi n ?",a:"Aₙᵖ = n! / (n−p)!"},
+{id:179,ch:"Dénombrement",sec:"3.1 Dénombrements Particuliers",q:"Nb de permutations d'un ensemble à n éléments ?",a:"Aₙⁿ = n!"},
+{id:180,ch:"Dénombrement",sec:"3.1 Dénombrements Particuliers",q:"Nb de combinaisons de k éléments parmi n ?",a:"C(n,k) = n! / [k!(n−k)!]"},
+// ─── 3.2 COEFF BINOMIAUX ───
+{id:181,ch:"Dénombrement",sec:"3.2 Coefficients Binomiaux",q:"C(n,k) = ?  [symétrie]",a:"C(n, n−k)"},
+{id:182,ch:"Dénombrement",sec:"3.2 Coefficients Binomiaux",q:"C(n,0) = C(n,n) = ?",a:"1"},
+{id:183,ch:"Dénombrement",sec:"3.2 Coefficients Binomiaux",q:"C(n,1) = C(n,n−1) = ?  [n≥1]",a:"n"},
+{id:184,ch:"Dénombrement",sec:"3.2 Coefficients Binomiaux",q:"C(n,2) = C(n,n−2) = ?  [n≥2]",a:"n(n−1)/2"},
+{id:185,ch:"Dénombrement",sec:"3.2 Coefficients Binomiaux",q:"C(n,k) = ?  [avec C(n−1,...)]",a:"(n/k) × C(n−1, k−1)"},
+// ─── 3.3 PASCAL ───
+{id:186,ch:"Dénombrement",sec:"3.3 Relation de Pascal",q:"C(n+1, k+1) = ?  [n≥1, k≤n−1]",a:"C(n,k) + C(n,k+1)"},
+// ─── 3.4 COMB RÉPÉTITION ───
+{id:187,ch:"Dénombrement",sec:"3.4 Combinaisons avec Répétition",q:"Nb de combinaisons avec répétition\nde p parmi n ?",a:"Γₙᵖ = C(n+p−1, p) = C(n+p−1, n−1)"},
+// ─── 3.5 BINÔME DE NEWTON ───
+{id:188,ch:"Dénombrement",sec:"3.5 Binôme de Newton",q:"(a+b)ⁿ = ?",a:"∑[k=0→n] C(n,k)·aᵏ·b^(n−k)"},
+// ─── 4.1 PROBABILITÉS ───
+{id:189,ch:"Probabilités",sec:"4.1 Probabilités Discrètes",q:"P(Ω) = ?",a:"1"},
+{id:190,ch:"Probabilités",sec:"4.1 Probabilités Discrètes",q:"P(∅) = ?",a:"0"},
+{id:191,ch:"Probabilités",sec:"4.1 Probabilités Discrètes",q:"P(Ā) = ?",a:"1 − P(A)"},
+{id:192,ch:"Probabilités",sec:"4.1 Probabilités Discrètes",q:"P(A∪B) = ?",a:"P(A) + P(B) − P(A∩B)"},
+{id:193,ch:"Probabilités",sec:"4.1 Probabilités Discrètes",q:"Probabilité conditionnelle P_B(A) = ?",a:"P(A∩B) / P(B)"},
+{id:194,ch:"Probabilités",sec:"4.1 Probabilités Discrètes",q:"P(A∩B) = ?",a:"P(A)×P_A(B) = P(B)×P_B(A)"},
+{id:195,ch:"Probabilités",sec:"4.1 Probabilités Discrètes",q:"Théorème des probabilités totales :\nP(A) = ?",a:"P(A∩B) + P(A∩B̄)"},
+{id:289,ch:"Probabilités",sec:"4.1 Probabilités Discrètes",q:"Si A∩B = ∅ (événements incompatibles) :\nP(A∪B) = ?",a:"P(A) + P(B)"},
+{id:290,ch:"Probabilités",sec:"4.1 Probabilités Discrètes",q:"TPT généralisé :\nP(A) si (Bᵢ) est une partition de Ω ?",a:"P(A) = Σᵢ P(Bᵢ) × P_Bᵢ(A)"},
+// ─── 4.2 INDÉPENDANCE ───
+{id:196,ch:"Probabilités",sec:"4.2 Indépendance",q:"A et B indépendants ⟺ ?  (3 formulations)",a:"P(A∩B)=P(A)×P(B)\n⟺ P_B(A)=P(A)\n⟺ P_A(B)=P(B)"},
+// ─── 4.3 VARIABLES ALÉATOIRES ───
+{id:197,ch:"Probabilités",sec:"4.3 Variables Aléatoires",q:"Espérance E(X) = ?",a:"∑ xᵢ × pᵢ"},
+{id:198,ch:"Probabilités",sec:"4.3 Variables Aléatoires",q:"Variance V(X) = ?  [formule 1]",a:"∑ (xᵢ−E(X))² × pᵢ"},
+{id:199,ch:"Probabilités",sec:"4.3 Variables Aléatoires",q:"Variance V(X) = ?  [formule 2]",a:"E(X²) − [E(X)]²"},
+{id:200,ch:"Probabilités",sec:"4.3 Variables Aléatoires",q:"Écart-type σ = ?",a:"√V(X)"},
+{id:284,ch:"Probabilités",sec:"4.3 Variables Aléatoires",q:"E(aX + b) = ?",a:"aE(X) + b"},
+{id:285,ch:"Probabilités",sec:"4.3 Variables Aléatoires",q:"V(aX + b) = ?",a:"a²V(X)"},
+{id:286,ch:"Probabilités",sec:"4.3 Variables Aléatoires",q:"σ(aX + b) = ?",a:"|a| × σ(X)"},
+// ─── 4.4 LOIS ───
+{id:201,ch:"Probabilités",sec:"4.4 Lois Classiques",q:"Loi binomiale X∼B(n;p) : P(X=k) = ?",a:"C(n,k)·pᵏ·(1−p)^(n−k)"},
+{id:202,ch:"Probabilités",sec:"4.4 Lois Classiques",q:"Loi binomiale X∼B(n;p) : E(X) = ?",a:"np"},
+{id:203,ch:"Probabilités",sec:"4.4 Lois Classiques",q:"Loi binomiale X∼B(n;p) : V(X) = ?",a:"np(1−p)"},
+{id:204,ch:"Probabilités",sec:"4.4 Lois Classiques",q:"Loi binomiale — condition d'application ?",a:"n répétitions indépendantes d'une\nexpérience de Bernoulli de proba p\n→ X = nb succès ~ B(n,p)"},
+{id:205,ch:"Probabilités",sec:"4.4 Lois Classiques",q:"Loi géométrique X∼G(p) : P(X=k) = ?  [k∈ℕ*]",a:"(1−p)^(k−1) × p"},
+{id:206,ch:"Probabilités",sec:"4.4 Lois Classiques",q:"Loi de Poisson X∼P(λ) : P(X=k) = ?  [k∈ℕ]",a:"λᵏ × e^(−λ) / k!"},
+// ─── 5.1 DROITES DU TRIANGLE ───
+{id:207,ch:"Géo. Plane",sec:"5.1 Droites du Triangle",q:"Médiane → intersection ?",a:"Passe par un sommet et le milieu du côté opposé\n→ centre de gravité"},
+{id:208,ch:"Géo. Plane",sec:"5.1 Droites du Triangle",q:"Hauteur → intersection ?",a:"Passe par un sommet, ⊥ au côté opposé\n→ orthocentre"},
+{id:209,ch:"Géo. Plane",sec:"5.1 Droites du Triangle",q:"Médiatrice → intersection ?",a:"⊥ à un côté en son milieu\n→ centre du cercle circonscrit"},
+{id:210,ch:"Géo. Plane",sec:"5.1 Droites du Triangle",q:"Bissectrice → intersection ?",a:"Sépare un angle en deux égaux\n→ centre du cercle inscrit"},
+{id:211,ch:"Géo. Plane",sec:"5.1 Droites du Triangle",q:"Triangle équilatéral — 4 droites ?",a:"Les quatre droites sont confondues"},
+{id:212,ch:"Géo. Plane",sec:"5.1 Droites du Triangle",q:"Position du centre de gravité\nsur la médiane ?",a:"Au tiers de la médiane en partant du côté"},
+{id:213,ch:"Géo. Plane",sec:"5.1 Droites du Triangle",q:"Centre du cercle circonscrit\nà un triangle rectangle ?",a:"Au milieu de l'hypoténuse"},
+// ─── 5.2 TRIANGLE RECTANGLE ───
+{id:214,ch:"Géo. Plane",sec:"5.2 Triangle Rectangle",q:"cos(angle) = ?  (triangle rectangle)",a:"côté adjacent / hypoténuse"},
+{id:215,ch:"Géo. Plane",sec:"5.2 Triangle Rectangle",q:"sin(angle) = ?  (triangle rectangle)",a:"côté opposé / hypoténuse"},
+{id:216,ch:"Géo. Plane",sec:"5.2 Triangle Rectangle",q:"tan(angle) = ?  (triangle rectangle)",a:"côté opposé / côté adjacent"},
+{id:217,ch:"Géo. Plane",sec:"5.2 Triangle Rectangle",q:"Théorème de Pythagore (ABC rect. en A) ?",a:"AB² + AC² = BC²"},
+// ─── 5.3 QUADRILATÈRES ───
+{id:218,ch:"Géo. Plane",sec:"5.3 Quadrilatères",q:"Définition d'un parallélogramme ?",a:"Quadrilatère dont les côtés opposés sont parallèles"},
+{id:219,ch:"Géo. Plane",sec:"5.3 Quadrilatères",q:"Propriété caract. du parallélogramme ?",a:"Les diagonales se coupent en leur milieu"},
+{id:220,ch:"Géo. Plane",sec:"5.3 Quadrilatères",q:"Définition d'un rectangle ?",a:"Quadrilatère possédant 3 angles droits"},
+{id:221,ch:"Géo. Plane",sec:"5.3 Quadrilatères",q:"Parallélogramme + 1 angle droit → ?",a:"Rectangle"},
+{id:222,ch:"Géo. Plane",sec:"5.3 Quadrilatères",q:"Parallélogramme + diagonales égales → ?",a:"Rectangle"},
+{id:223,ch:"Géo. Plane",sec:"5.3 Quadrilatères",q:"Définition d'un losange ?",a:"Quadrilatère dont les 4 côtés ont même longueur"},
+{id:224,ch:"Géo. Plane",sec:"5.3 Quadrilatères",q:"Parallélogramme + 2 côtés consécutifs égaux → ?",a:"Losange"},
+{id:225,ch:"Géo. Plane",sec:"5.3 Quadrilatères",q:"Parallélogramme + diagonales ⊥ → ?",a:"Losange"},
+{id:226,ch:"Géo. Plane",sec:"5.3 Quadrilatères",q:"Définition d'un carré ?",a:"Quadrilatère à la fois losange et rectangle"},
+{id:227,ch:"Géo. Plane",sec:"5.3 Quadrilatères",q:"Parallélogramme + diagonales ⊥ et égales → ?",a:"Carré"},
+// ─── 5.4 PÉRIMÈTRES ───
+{id:228,ch:"Géo. Plane",sec:"5.4 Périmètres",q:"Périmètre d'un rectangle ?",a:"P = 2(L+l)"},
+{id:229,ch:"Géo. Plane",sec:"5.4 Périmètres",q:"Périmètre d'un cercle (rayon R) ?",a:"P = 2πR"},
+// ─── 5.5 AIRES ───
+{id:230,ch:"Géo. Plane",sec:"5.5 Aires",q:"Aire d'un triangle ?",a:"A = (base × hauteur) / 2"},
+{id:231,ch:"Géo. Plane",sec:"5.5 Aires",q:"Aire d'un rectangle ?",a:"A = L × l"},
+{id:232,ch:"Géo. Plane",sec:"5.5 Aires",q:"Aire d'un trapèze ?",a:"A = (petite base + grande base) × h / 2"},
+{id:233,ch:"Géo. Plane",sec:"5.5 Aires",q:"Aire d'un disque (rayon R) ?",a:"A = πR²"},
+// ─── 5.6 DROITES ───
+{id:234,ch:"Géo. Plane",sec:"5.6 Droites",q:"Équation d'une droite // (Oy) ?",a:"x = k   (k∈ℝ)"},
+{id:235,ch:"Géo. Plane",sec:"5.6 Droites",q:"Équation d'une droite non // (Oy) ?",a:"y = mx + p"},
+{id:236,ch:"Géo. Plane",sec:"5.6 Droites",q:"Coefficient directeur = ?",a:"Δordonnées / Δabscisses"},
+{id:237,ch:"Géo. Plane",sec:"5.6 Droites",q:"Droites ⊥ — condition vectorielle ?",a:"Produit scalaire des vecteurs directeurs = 0"},
+{id:238,ch:"Géo. Plane",sec:"5.6 Droites",q:"Droites ⊥ (non // Oy) — condition ?",a:"m₁ × m₂ = −1"},
+{id:287,ch:"Géo. Plane",sec:"5.6 Droites",q:"Distance entre A(xA;yA) et B(xB;yB) ?",a:"AB = √((xB−xA)² + (yB−yA)²)"},
+{id:288,ch:"Géo. Plane",sec:"5.6 Droites",q:"Coordonnées du milieu I de [AB] ?",a:"I = ((xA+xB)/2 ; (yA+yB)/2)"},
+// ─── 5.7 ÉQ. CARTÉSIENNE ───
+{id:239,ch:"Géo. Plane",sec:"5.7 Éq. Cartésienne",q:"Droite ax+by+c=0 : vecteur directeur ?",a:"u⃗(−b ; a)"},
+{id:240,ch:"Géo. Plane",sec:"5.7 Éq. Cartésienne",q:"Droite ax+by+c=0 : vecteur normal ?",a:"n⃗(a ; b)"},
+// ─── 5.8 CERCLE ───
+{id:241,ch:"Géo. Plane",sec:"5.8 Cercle",q:"Équation cercle centre (x₀;y₀), rayon R ?",a:"(x−x₀)² + (y−y₀)² = R²"},
+// ─── 5.9 PRODUIT SCALAIRE ───
+{id:242,ch:"Géo. Plane",sec:"5.9 Produit Scalaire",q:"u⃗·v⃗ = ?  [formule ‖u+v‖]",a:"½(‖u⃗+v⃗‖² − ‖u⃗‖² − ‖v⃗‖²)"},
+{id:243,ch:"Géo. Plane",sec:"5.9 Produit Scalaire",q:"u⃗·v⃗ = ?  [formule ‖u−v‖]",a:"½(‖u⃗‖² + ‖v⃗‖² − ‖u⃗−v⃗‖²)"},
+{id:244,ch:"Géo. Plane",sec:"5.9 Produit Scalaire",q:"u⃗·v⃗ = v⃗·u⃗ → propriété ?",a:"Commutativité"},
+{id:245,ch:"Géo. Plane",sec:"5.9 Produit Scalaire",q:"(λu⃗)·v⃗ = ?",a:"λ(u⃗·v⃗) = u⃗·(λv⃗)"},
+{id:246,ch:"Géo. Plane",sec:"5.9 Produit Scalaire",q:"(u⃗+w⃗)·v⃗ = ?",a:"u⃗·v⃗ + w⃗·v⃗"},
+{id:247,ch:"Géo. Plane",sec:"5.9 Produit Scalaire",q:"u⃗·(v⃗+w⃗) = ?",a:"u⃗·v⃗ + u⃗·w⃗"},
+{id:248,ch:"Géo. Plane",sec:"5.9 Produit Scalaire",q:"‖u⃗‖² = ?",a:"u⃗·u⃗ ≥ 0"},
+{id:249,ch:"Géo. Plane",sec:"5.9 Produit Scalaire",q:"u⃗·u⃗ = 0 ⟺ ?",a:"u⃗ = 0⃗"},
+{id:250,ch:"Géo. Plane",sec:"5.9 Produit Scalaire",q:"u⃗(x;y), v⃗(x';y') → u⃗·v⃗ = ?",a:"xx' + yy'"},
+{id:251,ch:"Géo. Plane",sec:"5.9 Produit Scalaire",q:"u⃗·v⃗ = ?  [formule angulaire]",a:"‖u⃗‖·‖v⃗‖·cos(u⃗,v⃗)"},
+{id:252,ch:"Géo. Plane",sec:"5.9 Produit Scalaire",q:"u⃗ ⊥ v⃗ ⟺ ?",a:"u⃗·v⃗ = 0"},
+{id:253,ch:"Géo. Plane",sec:"5.9 Produit Scalaire",q:"u⃗(x;y), v⃗(x';y') colinéaires ⟺ ?",a:"xy' − x'y = 0"},
+{id:254,ch:"Géo. Plane",sec:"5.9 Produit Scalaire",q:"Al-Kashi [BC²] = ?",a:"AB² + AC² − 2·AB·AC·cos(∠BAC)"},
+{id:255,ch:"Géo. Plane",sec:"5.9 Produit Scalaire",q:"Al-Kashi [a²] = ?",a:"b² + c² − 2bc·cos(α)"},
+{id:256,ch:"Géo. Plane",sec:"5.9 Produit Scalaire",q:"Loi des sinus ?",a:"sin(α)/a = sin(β)/b = sin(γ)/c"},
+{id:257,ch:"Géo. Plane",sec:"5.9 Théorème de la Médiane",q:"Théorème de la médiane ① :\nMA⃗·MB⃗ = ?",a:"MI² − AB²/4"},
+{id:258,ch:"Géo. Plane",sec:"5.9 Théorème de la Médiane",q:"Théorème de la médiane ② :\nMA² + MB² = ?",a:"2MI² + AB²/2"},
+{id:259,ch:"Géo. Plane",sec:"5.9 Théorème de la Médiane",q:"Théorème de la médiane ③ :\nMA² − MB² = ?",a:"2·AB⃗·IM⃗"},
+// ─── 6.1 DROITES ET PLANS ───
+{id:260,ch:"Espace",sec:"6.1 Droites et Plans",q:"Positions relatives de 2 droites\ndans l'espace ?",a:"Coplanaires (confondues/parallèles/sécantes)\nOU non coplanaires"},
+{id:261,ch:"Espace",sec:"6.1 Droites et Plans",q:"Positions relatives de 2 plans ?",a:"Confondus / Parallèles\nSécants (selon une droite)"},
+{id:262,ch:"Espace",sec:"6.1 Droites et Plans",q:"Positions relatives droite / plan ?",a:"Incluse / Parallèle / Sécante (en un point)"},
+{id:263,ch:"Espace",sec:"6.1 Parallélisme",q:"T1 : P//P', P∩P''=D, P'∩P''=D' → ?",a:"D // D'"},
+{id:264,ch:"Espace",sec:"6.1 Parallélisme",q:"T2 : D//D', D⊂P, D'⊂P', P∩P'=D'' → ?",a:"D // D' // D''"},
+{id:265,ch:"Espace",sec:"6.1 Parallélisme",q:"T3 : D//D', D⊂P → ?",a:"D' // P"},
+{id:266,ch:"Espace",sec:"6.1 Parallélisme",q:"T4 : D'₁//D₁, D'₂//D₂, D'ᵢ⊂P', Dᵢ⊂P → ?",a:"P // P'"},
+{id:267,ch:"Espace",sec:"6.1 Parallélisme",q:"T5 : P//P' et P//P'' → ?",a:"P' // P''"},
+// ─── 6.2 VECTEURS ───
+{id:268,ch:"Espace",sec:"6.2 Vecteurs Coplanaires",q:"u⃗,v⃗,w⃗ coplanaires ⟺ ?",a:"∃λ,μ∈ℝ : w⃗ = λu⃗ + μv⃗"},
+{id:269,ch:"Espace",sec:"6.2 Vecteurs Coplanaires",q:"Si u⃗,v⃗,w⃗ non coplanaires,\ntout vecteur t⃗ = ?",a:"xu⃗ + yv⃗ + zw⃗  (x,y,z∈ℝ)"},
+// ─── 6.3 BARYCENTRE ───
+{id:270,ch:"Espace",sec:"6.3 Barycentre",q:"G barycentre de (Aᵢ,αᵢ) ⟺ ?",a:"∑αᵢ·GA⃗ᵢ = 0⃗  (∑αᵢ ≠ 0)"},
+{id:271,ch:"Espace",sec:"6.3 Barycentre",q:"Formule de déplacement : MG⃗ = ?",a:"(1/α)·∑αᵢ·MA⃗ᵢ  où α=∑αᵢ"},
+// ─── 6.4 SURFACE ───
+{id:272,ch:"Espace",sec:"6.4 Surface",q:"Surface d'une sphère (rayon R) ?",a:"S = 4πR²"},
+// ─── 6.5 VOLUMES ───
+{id:273,ch:"Espace",sec:"6.5 Volumes",q:"Volume d'un pavé droit ?",a:"V = L·l·h"},
+{id:274,ch:"Espace",sec:"6.5 Volumes",q:"Volume d'un tétraèdre ?",a:"V = (Base × Hauteur) / 3"},
+{id:275,ch:"Espace",sec:"6.5 Volumes",q:"Volume d'un cylindre (R, h) ?",a:"V = πR²h"},
+{id:276,ch:"Espace",sec:"6.5 Volumes",q:"Volume d'un cône (R, h) ?",a:"V = (1/3)πR²h"},
+{id:277,ch:"Espace",sec:"6.5 Volumes",q:"Volume d'une boule (rayon R) ?",a:"V = (4/3)πR³"},
+];
+
+// Verify count
+console.log("Total cards:", ALL.length);
+
+let deck=[...ALL],idx=0,flipped=false,known=new Set(),chapter="ALL",onlyUnknown=false;
+
+function getVisible(){
+  return deck.filter(c=>{
+    if(chapter!=="ALL"&&c.ch!==chapter)return false;
+    if(onlyUnknown&&known.has(c.id))return false;
+    return true;
+  });
+}
+
+function render(){
+  const vis=getVisible();
+  const si=Math.max(0,Math.min(idx,vis.length-1));
+  const card=vis[si];
+  if(!card){
+    document.getElementById("main").innerHTML=`<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:60px 20px"><div style="font-size:48px">🎉</div><div style="font-size:20px;font-weight:600;color:#94A3B8">Toutes mémorisées !</div><button onclick="resetAll()" style="padding:10px 28px;border-radius:12px;border:none;cursor:pointer;background:#2563EB;color:white;font-weight:700;font-size:15px">↺ Recommencer</button></div>`;
+    return;
+  }
+  if(!document.getElementById("card-scene"))return;
+  const color=CH[card.ch]||"#2563EB";
+  document.getElementById("progress-fill").style.width=((si+1)/vis.length*100)+"%";
+  document.getElementById("progress-fill").style.background=color;
+  document.getElementById("section-badge").textContent=card.sec;
+  document.getElementById("counter").textContent=(si+1)+" / "+vis.length;
+  document.getElementById("known-count").textContent=known.size+" ✓";
+  document.getElementById("card-inner").classList.toggle("flipped",flipped);
+  document.getElementById("card-front").style.borderTopColor=color;
+  const back=document.getElementById("card-back");
+  back.style.background=color;
+  back.style.boxShadow="0 4px 30px "+color+"55";
+  const ql=card.q.length,al=card.a.length;
+  document.getElementById("question").style.fontSize=ql>80?"13px":ql>50?"16px":ql>30?"19px":"23px";
+  document.getElementById("answer").style.fontSize=al>80?"13px":al>50?"16px":al>30?"19px":"23px";
+  document.getElementById("question").textContent=card.q;
+  document.getElementById("answer").textContent=card.a;
+  document.getElementById("btn-prev").disabled=si===0;
+  document.getElementById("btn-next").disabled=si>=vis.length-1;
+  const kn=document.getElementById("btn-know"),sh=document.getElementById("btn-show");
+  if(flipped){kn.classList.add("visible");sh.style.display="none";}
+  else{kn.classList.remove("visible");sh.style.display="";}
+  document.querySelectorAll(".tab").forEach(t=>{
+    const ch=t.dataset.ch;
+    t.classList.toggle("active",ch===chapter);
+    t.style.background=ch===chapter?(CH[ch]||"#2563EB"):"#1E293B";
+  });
+  const fb=document.getElementById("btn-filter");
+  fb.classList.toggle("on",onlyUnknown);
+  fb.textContent=onlyUnknown?"👁 Toutes":"🎯 Non sues";
+}
+
+function toggleFlip(){flipped=!flipped;render();}
+function go(dir){
+  const vis=getVisible(),si=Math.max(0,Math.min(idx,vis.length-1));
+  flipped=false;idx=Math.max(0,Math.min(si+dir,vis.length-1));render();
+}
+function markKnown(){
+  const vis=getVisible(),si=Math.max(0,Math.min(idx,vis.length-1)),c=vis[si];
+  if(c)known.add(c.id);flipped=false;
+  const nv=getVisible();idx=Math.max(0,Math.min(si,nv.length-1));render();
+}
+function shuffle(){deck=[...ALL].sort(()=>Math.random()-0.5);idx=0;flipped=false;render();}
+function toggleFilter(){onlyUnknown=!onlyUnknown;idx=0;flipped=false;render();}
+function resetAll(){deck=[...ALL];idx=0;flipped=false;known=new Set();onlyUnknown=false;chapter="ALL";render();}
+function setChapter(ch){chapter=ch;idx=0;flipped=false;render();}
+
+const tabsEl=document.getElementById("tabs");
+const labels={"ALL":"Tout (290)","Calc. Algébrique":"1. Calc. Alg.","Analyse":"2. Analyse","Dénombrement":"3. Dénom.","Probabilités":"4. Proba.","Géo. Plane":"5. Géo.","Espace":"6. Espace"};
+["ALL",...Object.keys(CH)].forEach(ch=>{
+  const btn=document.createElement("button");
+  btn.className="tab";btn.dataset.ch=ch;
+  btn.textContent=labels[ch]||ch;
+  btn.onclick=()=>setChapter(ch);
+  tabsEl.appendChild(btn);
+});
+
+document.addEventListener("keydown",e=>{
+  if(e.key==="ArrowRight"){e.preventDefault();go(1);}
+  else if(e.key==="ArrowLeft"){e.preventDefault();go(-1);}
+  else if(e.key===" "){e.preventDefault();toggleFlip();}
+});
+
+render();
+</script>
+</body>
+</html>
